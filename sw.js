@@ -1,4 +1,4 @@
-const CACHE = 'lm-taller-v1';
+const CACHE = 'lm-taller-v2';
 const ARCHIVOS = ['./', 'index.html', 'app.js', 'jspdf.umd.min.js', 'manifest.webmanifest',
   'fonts/oswald-latin-600-normal.woff2', 'fonts/oswald-latin-700-normal.woff2',
   'fonts/inter-latin-400-normal.woff2', 'fonts/inter-latin-600-normal.woff2',

@@ -320,6 +320,7 @@ function vInicio() {
 function itemServicio(s) {
   const v = vehiculo(s.vehiculoId), c = cliente(s.clienteId);
   const n = (s.items || []).filter(i => i.estado === 'realizado').length + (s.extras || []).length;
+  if (s.historico) return `<a class="item" href="#/servicio/${s.id}"><div class="txt"><b>${esc(nombreVeh(v))}${v?.placa ? ' · ' + esc(v.placa) : ''}</b><div class="sub">${esc(c?.nombre || '')} · ${fmtFecha(s.fecha)} · ${fmtKm(s.km, U(v))} · ${n} tarea(s)</div></div><span class="chip sinregistro">Registro anterior</span></a>`;
   return `<a class="item" href="#/servicio/${s.id}"><div class="txt"><b>${esc(nombreVeh(v))}${v?.placa ? ' · ' + esc(v.placa) : ''}</b><div class="sub">${esc(c?.nombre || '')} · ${fmtFecha(s.fecha)} · ${fmtKm(s.km, U(v))} · ${n} trabajo${n === 1 ? '' : 's'}</div></div><span class="chip">Ver</span></a>`;
 }
 function resultadosBusqueda(q) {
@@ -459,7 +460,11 @@ function vVehiculoForm(id, cid, params = {}) {
     }
     if (nuevo) { v.plan = plantilla(v.combustible, U(v)); v.planOrigen = 'Plantilla base ' + v.combustible; v.enlaces = []; v.documentos = []; v.creado = new Date().toISOString(); }
     await guardar('vehiculos', v); toast('Vehículo guardado');
-    if (nuevo && params.sig === 'servicio') nuevoServicio(v.id, true);
+    if (nuevo && params.sig === 'servicio') {
+      const q = await modal('<h2>¿Qué quieres registrar?</h2><p class="sub">Si el vehículo ya tuvo mantenimientos antes, regístralos primero: así la app sabe cuándo toca el próximo.</p>',
+        [{ txt: 'Mantenimiento anterior', val: 'hist' }, { txt: 'Servicio de hoy', cls: 'pri', val: 'hoy' }]);
+      if (q === 'hist') nuevoHistorico(v.id, true); else nuevoServicio(v.id, true);
+    }
     else reemplazar('#/vehiculo/' + v.id + (nuevo ? '?tab=plan&nuevo=1' : ''));
   };
   const del = $('#del'); if (del) del.onclick = async () => { if (await confirmar('¿Eliminar este vehículo?')) { await borrar('vehiculos', id); ir('#/cliente/' + v.clienteId); } };
@@ -478,6 +483,7 @@ function vVehiculo(id, params = {}) {
   let cuerpo = '';
   if (tabVeh === 'plan') cuerpo = `
     ${params.nuevo ? '<p class="aviso" style="margin-top:0">Se creó el plan base. Revisa los intervalos con el manual del fabricante y ajústalos si hace falta.</p>' : ''}
+    ${!servs.length ? `<div class="aviso info fila entre" style="margin-bottom:12px"><span>¿Este vehículo ya tuvo mantenimientos? Regístralos para que la app calcule cuándo toca el próximo.</span><button class="btn chico osc" id="hist2">${ICO.mas} Registrar mantenimiento anterior</button></div>` : ''}
     <div class="fila entre" style="margin-bottom:8px">
       <div><h2>Plan de mantenimiento</h2><div class="sub">Origen: ${esc(v.planOrigen || 'Plantilla base')} · estado calculado a ${fmtKm(v.km, U(v))} y hoy</div></div>
       <div class="fila">
@@ -514,13 +520,15 @@ function vVehiculo(id, params = {}) {
         <div class="sub">Dueño: <a href="#/cliente/${c?.id}">${esc(c?.nombre || '')}</a></div>
         ${nTocan ? `<span class="chip proximo" style="margin-top:6px">${nTocan} tarea(s) del plan tocan pronto</span>` : ''}
       </div>
-      <div class="fila"><button class="btn pri grande" id="nuevo">${ICO.mas} Nuevo servicio</button><a class="btn" href="#/vehiculo/${id}/editar">Editar</a></div>
+      <div class="fila"><button class="btn pri grande" id="nuevo">${ICO.mas} Nuevo servicio</button><button class="btn" id="hist">Registrar mantenimiento anterior</button><a class="btn" href="#/vehiculo/${id}/editar">Editar</a></div>
     </div>
   </div>
   <div class="tabs" role="tablist">${Object.entries(tabs).map(([k, t]) => `<button role="tab" aria-selected="${k === tabVeh}" class="${k === tabVeh ? 'activo' : ''}" data-tab="${k}">${t}</button>`).join('')}</div>
   <div class="card">${cuerpo}</div>`);
 
   $('#nuevo').onclick = () => nuevoServicio(id);
+  $('#hist').onclick = () => nuevoHistorico(id);
+  const h2 = $('#hist2'); if (h2) h2.onclick = () => nuevoHistorico(id);
   $$('[data-tab]').forEach(b => b.onclick = () => { tabVeh = b.dataset.tab; reemplazar('#/vehiculo/' + id); });
   if (tabVeh === 'plan') {
     $$('[data-plan]').forEach(inp => inp.oninput = () => {
@@ -685,6 +693,7 @@ async function nuevoServicio(vid, reemplazarRuta) {
 const ETQ_FOTO = ['Factura', 'Pieza dañada', 'Pieza nueva', 'Antes', 'Después', 'Otro'];
 function vServicio(id, params = {}) {
   const s = servicio(id); if (!s) return ir('#/');
+  if (s.historico) return vHistorico(s, params);
   const v = vehiculo(s.vehiculoId), c = cliente(s.clienteId);
   if (!v) return ir('#/');
   const u = U(v);
@@ -840,6 +849,90 @@ function vServicio(id, params = {}) {
     for (const f of s.fotos || []) await borrarArchivo(f.id);
     await borrar('servicios', id); toast('Servicio eliminado'); reemplazar('#/vehiculo/' + v.id);
   };
+}
+
+
+/* ---------- Mantenimientos anteriores (historial) ---------- */
+async function nuevoHistorico(vid, reemplazarRuta) {
+  const v = vehiculo(vid);
+  const meses = Number(S.cfg.mesesRecordatorio) || 6;
+  const fecha = addMonths(hoy(), -meses);
+  const s = { id: uid(), vehiculoId: vid, clienteId: v.clienteId, historico: true, fecha, km: '', items: [], extras: [], costos: [], fotos: [],
+    observaciones: '', obsGenerales: '', meses, proximaFecha: addMonths(fecha, meses), secciones: {}, creado: new Date().toISOString() };
+  await guardar('servicios', s);
+  const h = '#/servicio/' + s.id + '?nuevo=1';
+  if (reemplazarRuta) reemplazar(h); else ir(h);
+}
+function vHistorico(s, params = {}) {
+  const v = vehiculo(s.vehiculoId), c = cliente(s.clienteId); if (!v) return ir('#/');
+  const u = U(v), hechos = new Set(s.items.filter(i => i.estado === 'realizado').map(i => i.planId));
+  pintar(`
+  <div class="card">
+    <h1>Registrar mantenimiento anterior</h1>
+    <div class="sub">${esc(nombreVeh(v))}${v.placa ? ' · Placa ' + esc(v.placa) : ''} · <a href="#/cliente/${c?.id}">${esc(c?.nombre || '')}</a></div>
+    <p class="sub" style="margin:8px 0 0">Anota lo que se le hizo al vehículo en una fecha pasada. La app lo usa para saber cuándo toca cada tarea del plan y cuándo recordarle al cliente.</p>
+    <div class="grid2" style="margin-top:12px">
+      <label>Fecha del mantenimiento<input type="date" id="fecha" max="${hoy()}" value="${esc(s.fecha)}"></label>
+      <label>Odómetro en esa fecha (${u})<input type="number" inputmode="numeric" id="km" value="${esc(s.km)}" placeholder="Ej.: 120000"></label>
+    </div>
+  </div>
+  <div class="card">
+    <div class="fila entre"><div><h2>¿Qué se le hizo?</h2><div class="sub">Marca las tareas del plan que se realizaron ese día.</div></div>
+      <div class="fila"><button class="btn chico" id="todas">Marcar todas</button><button class="btn chico" id="ninguna">Quitar todas</button></div></div>
+    <div class="grid2" style="margin-top:12px">
+      ${(v.plan || []).map(t => `<label style="flex-direction:row;align-items:center;gap:10px;font-size:15px;color:var(--txt);font-weight:400;border:1px solid var(--line);border-radius:10px;padding:10px;min-height:52px;${hechos.has(t.id) ? 'background:#f4fbf7;border-color:#9fd3b5' : ''}">
+        <input type="checkbox" data-tarea="${t.id}" ${hechos.has(t.id) ? 'checked' : ''} style="width:24px;height:24px;min-height:24px;flex:none"> ${esc(t.tarea)}</label>`).join('')}
+    </div>
+  </div>
+  <div class="card">
+    <h2>Otros trabajos o notas (opcional)</h2>
+    <textarea id="obsg" style="margin-top:10px" placeholder="Ej.: Se cambió la bomba de agua. Taller anterior: …">${esc(s.obsGenerales || '')}</textarea>
+  </div>
+  <div class="card">
+    <h2>Próximo mantenimiento</h2>
+    <div class="grid2" style="margin-top:10px">
+      <label>Recordar a los (meses)<input type="number" inputmode="numeric" min="1" max="36" id="meses" value="${esc(s.meses)}"></label>
+      <label>Le toca el<input type="date" id="proxf" value="${esc(s.proximaFecha)}"></label>
+    </div>
+    <p class="sub" id="aviso-prox" style="margin:8px 0 0"></p>
+  </div>
+  <button class="btn peligro" id="delserv">Eliminar este registro</button>
+  <div class="barra-acciones">
+    <span id="estado-guardado" class="estado-guardado">Guardado ✓</span>
+    <button class="btn pri grande" id="listo">Guardar y ver el plan</button>
+    <button class="btn grande" id="otro">Guardar y agregar otro</button>
+  </div>`);
+  const avisoProx = () => {
+    const d = daysBetween(hoy(), s.proximaFecha);
+    $('#aviso-prox').textContent = d < 0 ? `Ese mantenimiento ya venció hace ${-d} días: aparecerá en los recordatorios de Inicio.`
+      : d === 0 ? 'Le toca hoy: aparecerá en los recordatorios de Inicio.' : `Faltan ${d} días. Aparecerá en Inicio ${S.cfg.diasAviso || 15} días antes.`;
+  };
+  avisoProx();
+  const save = () => guardarLuego('servicios', s);
+  const marcar = () => {
+    s.items = (v.plan || []).filter(t => $(`[data-tarea="${t.id}"]`)?.checked).map(t => ({ planId: t.id, tarea: t.tarea, estado: 'realizado', nota: '' }));
+    save();
+  };
+  $$('[data-tarea]').forEach(x => x.onchange = () => { marcar(); const l = x.closest('label'); l.style.background = x.checked ? '#f4fbf7' : ''; l.style.borderColor = x.checked ? '#9fd3b5' : ''; });
+  $('#todas').onclick = () => { $$('[data-tarea]').forEach(x => x.checked = true); marcar(); vHistorico(s, params); };
+  $('#ninguna').onclick = () => { $$('[data-tarea]').forEach(x => x.checked = false); marcar(); vHistorico(s, params); };
+  $('#fecha').onchange = e => {
+    if (e.target.value > hoy()) { e.target.value = hoy(); toast('La fecha no puede ser futura'); }
+    s.fecha = e.target.value; s.proximaFecha = addMonths(s.fecha, s.meses); $('#proxf').value = s.proximaFecha; avisoProx(); save();
+  };
+  $('#km').onchange = e => { s.km = e.target.value === '' ? '' : Number(e.target.value); save(); };
+  $('#meses').onchange = e => { s.meses = Number(e.target.value) || 6; s.proximaFecha = addMonths(s.fecha, s.meses); $('#proxf').value = s.proximaFecha; avisoProx(); save(); };
+  $('#proxf').onchange = e => { s.proximaFecha = e.target.value; avisoProx(); save(); };
+  $('#obsg').oninput = e => { s.obsGenerales = e.target.value; save(); };
+  const terminar = async () => {
+    clearTimeout(guardadoT); marcar(); await guardar('servicios', s);
+    if (num(s.km) != null && (num(v.km) == null || s.km > num(v.km))) { v.km = s.km; await guardar('vehiculos', v); }
+    if (!s.items.length && !(s.obsGenerales || '').trim()) toast('Registro guardado sin tareas marcadas', 3000);
+    else toast('Mantenimiento anterior guardado', 2500);
+  };
+  $('#listo').onclick = async () => { await terminar(); tabVeh = 'plan'; reemplazar('#/vehiculo/' + v.id); };
+  $('#otro').onclick = async () => { await terminar(); nuevoHistorico(v.id, true); };
+  $('#delserv').onclick = async () => { if (!await confirmar('¿Eliminar este registro?')) return; await borrar('servicios', s.id); reemplazar('#/vehiculo/' + v.id); };
 }
 
 /* ---------- Informe ---------- */
