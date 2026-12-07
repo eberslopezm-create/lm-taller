@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>LM Servicios – Taller</title>
+<meta name="claude:search" content="App de taller mecánico para tablet: registra clientes, vehículos y servicios con check-list de mantenimiento preventivo, fotos y costos. Genera informes en PDF y muestra recordatorios de mantenimiento. Estilo azul marino y naranja con logo hexagonal LM.">
+<meta name="theme-color" content="#1B2A41">
+<meta name="description" content="Control de servicios, historial y recordatorios de mantenimiento – LM Servicios">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<style>
+@font-face{font-family:Oswald;font-weight:600;font-display:swap;src:url(fonts/oswald-latin-600-normal.woff2) format("woff2")}
+@font-face{font-family:Oswald;font-weight:700;font-display:swap;src:url(fonts/oswald-latin-700-normal.woff2) format("woff2")}
+@font-face{font-family:Inter;font-weight:400;font-display:swap;src:url(fonts/inter-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:Inter;font-weight:600;font-display:swap;src:url(fonts/inter-latin-600-normal.woff2) format("woff2")}
+:root{--navy:#1B2A41;--navy2:#24365a;--org:#F28C28;--org-d:#B85E0A;--bg:#F2F1EE;--card:#fff;--txt:#1d2433;--sub:#5b6474;--line:#e3e1dc;--ok:#1E7B4A;--warn:#B85E0A;--bad:#B3261E;--r:14px}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--txt);font-family:Inter,system-ui,sans-serif;font-size:16px;-webkit-tap-highlight-color:transparent}
+h1,h2,h3{font-family:Oswald,Inter,sans-serif;font-weight:600;letter-spacing:.3px;margin:0}
+h1{font-size:28px}h2{font-size:21px}h3{font-size:17px}
+a{color:var(--navy)}
+.topbar{position:sticky;top:0;z-index:20;background:var(--navy);color:#fff;display:flex;align-items:center;gap:12px;padding:10px 16px;padding-top:max(10px,env(safe-area-inset-top));flex-wrap:wrap}
+.marca{display:flex;align-items:center;gap:10px;text-decoration:none;color:#fff;margin-right:auto}
+.marca svg{width:40px;height:40px}
+.marca b{font-family:Oswald,sans-serif;font-size:21px;letter-spacing:1px;display:block;line-height:1.1}
+.marca small{color:var(--org);font-size:11px;letter-spacing:2px;font-weight:600}
+nav{display:flex;gap:6px}
+nav a{color:#cfd6e3;text-decoration:none;padding:10px 14px;border-radius:10px;font-weight:600;min-height:44px;display:flex;align-items:center;gap:6px}
+nav a.activo{background:var(--navy2);color:#fff;box-shadow:inset 0 -3px 0 var(--org)}
+nav svg{width:20px;height:20px}
+main{max-width:1100px;margin:0 auto;padding:18px 16px 110px}
+.card{background:var(--card);border-radius:var(--r);padding:18px;margin-bottom:16px;border:1px solid var(--line)}
+.fila{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.entre{justify-content:space-between}
+.col{display:flex;flex-direction:column;gap:10px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:12px}
+.sub{color:var(--sub);font-size:14px}
+.btn{appearance:none;border:1px solid var(--line);background:#fff;color:var(--txt);border-radius:10px;padding:10px 16px;min-height:44px;font:600 15px Inter,sans-serif;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none}
+.btn:active{transform:translateY(1px)}
+.btn.pri{background:var(--org);border-color:var(--org);color:#1B2A41}
+.btn.osc{background:var(--navy);border-color:var(--navy);color:#fff}
+.btn.peligro{color:var(--bad);border-color:#f0c9c6}
+.btn.wa{background:#1E7B4A;border-color:#1E7B4A;color:#fff}
+.btn.chico{min-height:36px;padding:6px 12px;font-size:14px}
+.btn.grande{font-size:19px;padding:16px 22px;min-height:60px;font-family:Oswald,sans-serif;letter-spacing:.5px}
+.btn svg{width:18px;height:18px}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+label{font-size:13px;font-weight:600;color:var(--sub);display:flex;flex-direction:column;gap:5px}
+input,select,textarea{font:16px Inter,sans-serif;padding:10px 12px;border:1px solid #cfccc5;border-radius:10px;background:#fff;color:var(--txt);min-height:44px;width:100%}
+textarea{min-height:90px;resize:vertical}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--org);outline-offset:0;border-color:var(--org)}
+.buscar{position:relative}
+.lista{display:flex;flex-direction:column}
+.item{display:flex;align-items:center;gap:12px;padding:12px 4px;border-bottom:1px solid var(--line);text-decoration:none;color:inherit}
+.item:last-child{border-bottom:0}
+.item .txt{flex:1;min-width:0}
+.item b{display:block}
+.chip{display:inline-flex;align-items:center;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600;background:#eef0f4;color:var(--navy);white-space:nowrap}
+.chip.vencido{background:#fbe3e1;color:var(--bad)}
+.chip.proximo{background:#fdecd9;color:var(--warn)}
+.chip.aldia{background:#dff2e7;color:var(--ok)}
+.chip.sinregistro{background:#eef0f4;color:var(--sub)}
+.vacio{color:var(--sub);text-align:center;padding:18px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.tabs button{appearance:none;border:1px solid var(--line);background:#fff;border-radius:999px;padding:9px 16px;font:600 15px Inter,sans-serif;min-height:44px;color:var(--sub);cursor:pointer}
+.tabs button.activo{background:var(--navy);color:#fff;border-color:var(--navy)}
+.check{border:1px solid var(--line);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:10px;margin-bottom:10px}
+.check.realizado{border-color:#9fd3b5;background:#f4fbf7}
+.check.atencion{border-color:#f3c08c;background:#fff8f0}
+.check.no{background:#f7f7f7}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button{appearance:none;border:1px solid #cfccc5;background:#fff;border-radius:10px;padding:8px 12px;min-height:44px;font:600 14px Inter,sans-serif;cursor:pointer;color:var(--sub)}
+.seg button.on.realizado{background:var(--ok);border-color:var(--ok);color:#fff}
+.seg button.on.atencion{background:var(--warn);border-color:var(--warn);color:#fff}
+.seg button.on.no{background:#6b7280;border-color:#6b7280;color:#fff}
+.fotos{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.foto{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:#fafafa;display:flex;flex-direction:column}
+.foto img{width:100%;height:120px;object-fit:cover;display:block;background:#e9e7e2}
+.foto .pie{padding:8px;display:flex;flex-direction:column;gap:6px}
+.foto select{min-height:38px;padding:6px 8px;font-size:14px}
+.tabla{width:100%;border-collapse:collapse}
+.tabla th{text-align:left;font-size:12px;color:var(--sub);text-transform:uppercase;letter-spacing:.5px;padding:8px 6px;border-bottom:2px solid var(--line)}
+.tabla td{padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:middle}
+.tabla input{min-height:40px;padding:8px}
+.scroll{overflow-x:auto}
+.barra-acciones{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);padding:10px 16px;padding-bottom:max(10px,env(safe-area-inset-bottom));display:flex;gap:10px;justify-content:center;z-index:15;flex-wrap:wrap}
+.estado-guardado{font-size:13px;color:var(--ok);align-self:center}
+.aviso{background:#fdecd9;border:1px solid #f3c08c;border-radius:12px;padding:12px 14px;color:#6b3a07}
+.aviso.info{background:#e8eef8;border-color:#c5d3ea;color:#1B2A41}
+.recordatorio{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:12px 0;border-bottom:1px solid var(--line)}
+.recordatorio:last-child{border-bottom:0}
+.recordatorio .txt{flex:1;min-width:200px}
+#toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--navy);color:#fff;padding:12px 18px;border-radius:12px;font-weight:600;opacity:0;pointer-events:none;transition:opacity .2s;z-index:50;max-width:90vw;text-align:center}
+#toast.ver{opacity:1}
+#modal{position:fixed;inset:0;background:rgba(15,22,35,.55);display:none;align-items:center;justify-content:center;z-index:60;padding:16px}
+#modal.ver{display:flex}
+#modal .caja{background:#fff;border-radius:16px;max-width:620px;width:100%;max-height:85vh;overflow:auto;padding:20px}
+/* Informe (vista previa) */
+.informe{background:#fff;border-radius:var(--r);overflow:hidden;border:1px solid var(--line)}
+.inf-cab{background:var(--navy);color:#fff;padding:16px 20px;display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.inf-cab svg{width:58px;height:58px}
+.inf-cab .der{margin-left:auto;text-align:right}
+.inf-cuerpo{padding:18px 20px}
+.inf-sec{margin-top:18px}
+.inf-sec h3{border-bottom:1px solid #cdd1d8;padding-bottom:5px;margin-bottom:10px;color:var(--navy)}
+.est-realizado{color:var(--ok);font-weight:600}.est-atencion{color:var(--warn);font-weight:600}.est-no,.est-pendiente{color:var(--sub);font-weight:600}
+@media (max-width:640px){nav a span{display:none}.marca b{font-size:18px}h1{font-size:24px}}
+@media print{.topbar,.barra-acciones,.no-imprimir{display:none!important}main{padding:0}}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <a class="marca" href="#/" aria-label="Inicio – LM Servicios">
+    <svg viewBox="0 0 200 200" aria-hidden="true"><polygon points="100,10 178,55 178,145 100,190 22,145 22,55" fill="#F28C28"/><polygon points="100,26 164,63 164,137 100,174 36,137 36,63" fill="none" stroke="#1B2A41" stroke-width="5"/><text x="100" y="126" text-anchor="middle" font-family="Oswald" font-weight="700" font-size="72" fill="#1B2A41">LM</text></svg>
+    <span><b>LM SERVICIOS</b><small>MECÁNICA AUTOMOTRIZ</small></span>
+  </a>
+  <nav aria-label="Principal">
+    <a href="#/" data-nav="inicio"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V21h-6v-6H9v6H3z"/></svg><span>Inicio</span></a>
+    <a href="#/clientes" data-nav="clientes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6"/><path d="M16 3.5a4 4 0 0 1 0 8M22 21c0-3-1.5-5-4-5.7"/></svg><span>Clientes</span></a>
+    <a href="#/ajustes" data-nav="ajustes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>Ajustes</span></a>
+  </nav>
+</header>
+<main id="vista" aria-live="polite"><p class="vacio">Cargando…</p></main>
+<div id="toast" role="status"></div>
+<div id="modal" role="dialog" aria-modal="true"><div class="caja" id="modal-caja"></div></div>
+<script src="jspdf.umd.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,17 @@
+{
+  "name": "LM Servicios – Taller",
+  "short_name": "LM Taller",
+  "description": "Control de servicios, historial y recordatorios de mantenimiento",
+  "lang": "es",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#1B2A41",
+  "theme_color": "#1B2A41",
+  "icons": [
+    {"src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}
